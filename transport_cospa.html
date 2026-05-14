@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交通手段コスパ比較ツール</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --good: #22c55e;
+    --warn: #f59e0b;
+    --bad:  #ef4444;
+    --border: #475569;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+    line-height: 1.6;
+  }
+  h1 { font-size: 1.4em; margin: 0 0 8px; }
+  h2 { font-size: 1.05em; margin: 24px 0 8px; color: var(--accent); }
+  p.lead { color: var(--muted); margin: 0 0 20px; font-size: 0.9em; }
+
+  .card {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap;}
+  label { flex: 1; min-width: 140px; font-size: 0.9em; color: var(--muted); }
+  input[type="number"] {
+    width: 90px;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 0.9em;
+    text-align: right;
+  }
+  input[type="number"]:focus { outline: 2px solid var(--accent); }
+  .unit { color: var(--muted); font-size: 0.85em; min-width: 30px; }
+
+  .global {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .global .row { margin: 0; }
+
+  details { margin-top: 8px; }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 6px 0;
+    color: var(--accent);
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85em; margin-top: 12px;}
+  th, td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.rank-1 td { background: rgba(34,197,94,0.12); font-weight: 600; }
+  tr.rank-1 td:first-child::before { content: "🏆 "; }
+
+  .score-bar {
+    display: inline-block;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  .formula {
+    background: var(--panel-2);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 0.8em;
+    color: var(--muted);
+    white-space: pre-line;
+    line-height: 1.7;
+  }
+
+  .winner-banner {
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+    color: #fff;
+    padding: 14px 16px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    font-size: 0.95em;
+  }
+  .winner-banner b { font-size: 1.15em; }
+</style>
+</head>
+<body>
+
+<h1>🚗 ✈️ 🚄 🚌  交通手段コスパ比較ツール</h1>
+<p class="lead">
+  距離・時間・燃費・乗客数を入力すると、「お金」と「時間」を合算した<br>
+  <b>総合コスパ</b>を計算してランキング表示します。
+</p>
+
+<!-- ========== 共通条件 ========== -->
+<div class="card">
+  <h2 style="margin-top:0;">⚙️ 共通条件</h2>
+  <div class="global">
+    <div class="row">
+      <label>移動距離</label>
+      <input type="number" id="distance" value="500" min="1">
+      <span class="unit">km</span>
+    </div>
+    <div class="row">
+      <label>時間単価(自分の)</label>
+      <input type="number" id="vot" value="2000" min="0">
+      <span class="unit">円/h</span>
+    </div>
+  </div>
+  <p style="color: var(--muted); font-size: 0.8em; margin: 8px 0 0;">
+    時間単価の目安：学生 500〜1000円/h　会社員 1500〜3000円/h　出張 3000〜5000円/h
+  </p>
+</div>
+
+<!-- ========== 自家用車 ========== -->
+<div class="card">
+  <h2 style="margin-top:0;">🚗 自家用車</h2>
+  <div class="row"><label>平均速度</label><input type="number" id="car_speed" value="80"><span class="unit">km/h</span></div>
+  <div class="row"><label>燃費</label><input type="number" id="car_fe" value="15"><span class="unit">km/L</span></div>
+  <div class="row"><label>ガソリン単価</label><input type="number" id="car_gas" value="175"><span class="unit">円/L</span></div>
+  <div class="row"><label>高速代(往路)</label><input type="number" id="car_toll" value="12000"><span class="unit">円</span></div>
+  <div class="row"><label>乗車人数</label><input type="number" id="car_pax" value="1" min="1"><span class="unit">人</span></div>
+</div>
+
+<!-- ========== バス ========== -->
+<div class="card">
+  <h2 style="margin-top:0;">🚌 バス</h2>
+  <div class="row"><label>平均速度</label><input type="number" id="bus_speed" value="60"><span class="unit">km/h</span></div>
+  <div class="row"><label>運賃(分かれば)</label><input type="number" id="bus_fare" value="" placeholder="空欄=推定"><span class="unit">円</span></div>
+  <details>
+    <summary>推定パラメータ(運賃が空欄のとき使用)</summary>
+    <div class="row"><label>燃費(大型バス)</label><input type="number" id="bus_fe" value="4"><span class="unit">km/L</span></div>
+    <div class="row"><label>軽油単価</label><input type="number" id="bus_diesel" value="160"><span class="unit">円/L</span></div>
+    <div class="row"><label>経費倍率</label><input type="number" id="bus_oh" value="4.5"><span class="unit">×</span></div>
+    <div class="row"><label>乗客数</label><input type="number" id="bus_pax" value="30"><span class="unit">人</span></div>
+  </details>
+</div>
+
+<!-- ========== 飛行機 ========== -->
+<div class="card">
+  <h2 style="margin-top:0;">✈️ 飛行機</h2>
+  <div class="row"><label>巡航速度</label><input type="number" id="air_speed" value="800"><span class="unit">km/h</span></div>
+  <div class="row"><label>地上所要時間</label><input type="number" id="air_ground" value="2.5" step="0.5"><span class="unit">h</span></div>
+  <div class="row"><label>運賃(分かれば)</label><input type="number" id="air_fare" value="" placeholder="空欄=推定"><span class="unit">円</span></div>
+  <details>
+    <summary>推定パラメータ(運賃が空欄のとき使用)</summary>
+    <div class="row"><label>燃料消費</label><input type="number" id="air_burn" value="12"><span class="unit">L/km</span></div>
+    <div class="row"><label>ジェット燃料単価</label><input type="number" id="air_jet" value="110"><span class="unit">円/L</span></div>
+    <div class="row"><label>経費倍率</label><input type="number" id="air_oh" value="3.5"><span class="unit">×</span></div>
+    <div class="row"><label>座席数</label><input type="number" id="air_seats" value="180"><span class="unit">席</span></div>
+    <div class="row"><label>搭乗率</label><input type="number" id="air_lf" value="0.75" step="0.05"><span class="unit"></span></div>
+  </details>
+</div>
+
+<!-- ========== 電車・新幹線 ========== -->
+<div class="card">
+  <h2 style="margin-top:0;">🚄 電車・新幹線</h2>
+  <div class="row"><label>平均速度</label><input type="number" id="tr_speed" value="220"><span class="unit">km/h</span></div>
+  <div class="row"><label>駅アクセス時間</label><input type="number" id="tr_access" value="0.7" step="0.1"><span class="unit">h</span></div>
+  <div class="row"><label>運賃(分かれば)</label><input type="number" id="tr_fare" value="" placeholder="空欄=推定"><span class="unit">円</span></div>
+  <details>
+    <summary>推定パラメータ(運賃が空欄のとき使用)</summary>
+    <div class="row"><label>消費電力</label><input type="number" id="tr_wh" value="30"><span class="unit">Wh/席km</span></div>
+    <div class="row"><label>電気料金</label><input type="number" id="tr_kwh" value="25"><span class="unit">円/kWh</span></div>
+    <div class="row"><label>経費倍率</label><input type="number" id="tr_oh" value="8"><span class="unit">×</span></div>
+    <div class="row"><label>座席数</label><input type="number" id="tr_seats" value="1300"><span class="unit">席</span></div>
+    <div class="row"><label>乗車率</label><input type="number" id="tr_lf" value="0.6" step="0.05"><span class="unit"></span></div>
+  </details>
+</div>
+
+<!-- ========== 結果 ========== -->
+<div class="card">
+  <h2 style="margin-top:0;">📊 比較結果</h2>
+  <div id="winner"></div>
+  <table>
+    <thead>
+      <tr>
+        <th>手段</th>
+        <th>時間</th>
+        <th>運賃/人</th>
+        <th>円/km</th>
+        <th>総合円/km</th>
+        <th>スコア</th>
+      </tr>
+    </thead>
+    <tbody id="result-body"></tbody>
+  </table>
+</div>
+
+<!-- ========== 計算式の解説 ========== -->
+<div class="card">
+  <h2 style="margin-top:0;">💡 計算式の考え方</h2>
+  <div class="formula">総合コスト[円] = 一人当たり料金 + 所要時間 × 時間単価
+単位距離コスト[円/km] = 総合コスト ÷ 距離
+コスパスコア = 10000 ÷ 単位距離コスト  (大きい=コスパ良)
+
+【自家用車】 ((距離 ÷ 燃費) × ガソリン単価 + 高速代) ÷ 乗車人数
+【バ ス  】 燃料費 × 経費倍率 ÷ 乗客数  (運賃指定が無い時)
+【飛行機 】 距離 × 燃料消費(L/km) × 燃料単価 × 経費倍率 ÷ 搭乗者数
+【電  車 】 座席数×Wh/席km×距離 × 電気料金 × 経費倍率 ÷ 乗客数
+
+※ 経費倍率 = 燃料費以外の人件費・整備・利益などを含む補正係数</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = (id, dflt=0) => {
+  const v = parseFloat($(id).value);
+  return isNaN(v) ? dflt : v;
+};
+const numOrNull = (id) => {
+  const v = $(id).value.trim();
+  if (v === "") return null;
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+};
+
+function calcCar(d, vot) {
+  const speed = num("car_speed", 1);
+  const fe    = num("car_fe", 1);
+  const gas   = num("car_gas");
+  const toll  = num("car_toll");
+  const pax   = Math.max(1, num("car_pax", 1));
+  const fuel  = (d / fe) * gas;
+  const fare  = (fuel + toll) / pax;
+  const time  = d / speed;
+  return mkResult("🚗 自家用車", d, time, fare, vot);
+}
+
+function calcBus(d, vot) {
+  const speed = num("bus_speed", 1);
+  const fareOv = numOrNull("bus_fare");
+  let fare;
+  if (fareOv !== null) {
+    fare = fareOv;
+  } else {
+    const fe = num("bus_fe", 1);
+    const diesel = num("bus_diesel");
+    const oh = num("bus_oh", 1);
+    const pax = Math.max(1, num("bus_pax", 1));
+    fare = ((d / fe) * diesel * oh) / pax;
+  }
+  const time = d / speed;
+  return mkResult("🚌 バス", d, time, fare, vot);
+}
+
+function calcAir(d, vot) {
+  const speed = num("air_speed", 1);
+  const ground = num("air_ground");
+  const fareOv = numOrNull("air_fare");
+  let fare;
+  if (fareOv !== null) {
+    fare = fareOv;
+  } else {
+    const burn = num("air_burn");
+    const jet  = num("air_jet");
+    const oh   = num("air_oh", 1);
+    const seats= num("air_seats", 1);
+    const lf   = num("air_lf", 0.01);
+    const fuel = d * burn * jet;
+    const pax  = Math.max(1, Math.floor(seats * lf));
+    fare = (fuel * oh) / pax;
+  }
+  const time = d / speed + ground;
+  return mkResult("✈️ 飛行機", d, time, fare, vot);
+}
+
+function calcTrain(d, vot) {
+  const speed = num("tr_speed", 1);
+  const access = num("tr_access");
+  const fareOv = numOrNull("tr_fare");
+  let fare;
+  if (fareOv !== null) {
+    fare = fareOv;
+  } else {
+    const wh = num("tr_wh");
+    const kwh = num("tr_kwh");
+    const oh = num("tr_oh", 1);
+    const seats = num("tr_seats", 1);
+    const lf = num("tr_lf", 0.01);
+    const energy = seats * wh * d / 1000;     // kWh
+    const pax = Math.max(1, Math.floor(seats * lf));
+    fare = (energy * kwh * oh) / pax;
+  }
+  const time = d / speed + access;
+  return mkResult("🚄 電車/新幹線", d, time, fare, vot);
+}
+
+function mkResult(name, d, time, fare, vot) {
+  const totalCost = fare + time * vot;
+  const costPerKm = totalCost / d;
+  const yenPerKm  = fare / d;
+  const score = costPerKm > 0 ? 10000 / costPerKm : 0;
+  return { name, d, time, fare, costPerKm, yenPerKm, score };
+}
+
+function render() {
+  const d = num("distance", 1);
+  const vot = num("vot");
+  const results = [calcCar(d, vot), calcBus(d, vot), calcAir(d, vot), calcTrain(d, vot)];
+  results.sort((a, b) => b.score - a.score);
+  const maxScore = Math.max(...results.map(r => r.score));
+
+  // 勝者バナー
+  const w = results[0];
+  $("winner").innerHTML = `
+    <div class="winner-banner">
+      最もコスパ良し：<b>${w.name}</b><br>
+      一人 ${w.fare.toLocaleString(undefined,{maximumFractionDigits:0})}円 ／ ${w.time.toFixed(1)}時間
+      （総合 ${w.costPerKm.toFixed(1)}円/km）
+    </div>
+  `;
+
+  // テーブル
+  const tbody = $("result-body");
+  tbody.innerHTML = results.map((r, i) => {
+    const barW = Math.round((r.score / maxScore) * 80);
+    return `
+      <tr class="rank-${i+1}">
+        <td>${r.name}</td>
+        <td>${r.time.toFixed(2)}h</td>
+        <td>${r.fare.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+        <td>${r.yenPerKm.toFixed(1)}</td>
+        <td>${r.costPerKm.toFixed(1)}</td>
+        <td>
+          <span class="score-bar" style="width:${barW}px"></span>
+          ${r.score.toFixed(0)}
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+document.querySelectorAll("input").forEach(el => {
+  el.addEventListener("input", render);
+});
+render();
+</script>
+
+</body>
+</html>
